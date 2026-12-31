@@ -1,0 +1,21 @@
+{
+  "id": "com.faptaincrunch.luma",
+  "version": "1.0.0",
+  "vendor": "faptaincrunch",
+  "type": "native",
+  "main": "luma",
+  "title": "Luma Minimal",
+  "icon": "app-icon.png",
+  "largeIcon": "app-icon-large.png",
+  "appDescription": "A fast, minimal native home screen for LG TVs, based on Luma.",
+  "resolution": "1920x1080",
+  "appCategory": ["home"],
+  "requiredACG": ["application.launcher", "application.query", "lunabus.query"],
+  "supportGIP": true,
+  "handlesRelaunch": true,
+  "nativeLifeCycleInterfaceVersion": 2,
+  "noSplashOnLaunch": true,
+  "iconColor": "#151517",
+  "splashBackground": "splash.png",
+  "bgColor": "#000000"
+}

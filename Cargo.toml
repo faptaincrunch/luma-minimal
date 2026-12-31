@@ -1,0 +1,67 @@
+[package]
+name = "luma"
+version = "1.0.0"
+edition = "2024"
+rust-version = "1.89"
+publish = false
+default-run = "luma"
+license = "MIT"
+description = "A remote-first native launcher for rooted LG webOS TVs"
+
+[workspace]
+members = ["vector-geometry", "tools/vector-assets", "tv-helper"]
+exclude = ["vendor"]
+resolver = "3"
+
+# Unmodified except for the launcher's app ID, which both crates compare against
+# (see upstream.json). Update them together with `magic-mapper-*` in Cargo.lock.
+[patch.crates-io]
+magic-mapper-runtime = { path = "vendor/magic-mapper-runtime" }
+magic-mapper-webos = { path = "vendor/magic-mapper-webos" }
+
+[features]
+webos = ["dep:libc", "luma-tv-helper/webos"]
+
+[dependencies]
+magic-mapper-runtime = "1.5"
+magic-mapper-core = "1"
+miniz_oxide = "0.9"
+base64 = "0.22"
+luma-tv-helper = { path = "tv-helper" }
+getrandom = "0.2"
+gl = "0.14"
+if-addrs = "0.14"
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp"] }
+libc = { version = "0.2", optional = true }
+luma-vector-geometry = { path = "vector-geometry" }
+# We read character maps, metrics, legacy kerning and outlines, not shaping tables
+# or glyph names. Keep variable-font support for the bundled Noto fonts.
+owned_ttf_parser = { version = "0.25", default-features = false, features = [
+  "std",
+  "variable-fonts",
+] }
+qrcodegen = "1.8"
+ring = "0.17"
+rustls = { version = "0.23", default-features = false, features = ["std", "ring", "tls12"] }
+sdl2 = { version = "0.38", features = ["use-pkgconfig"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["raw_value"] }
+time = { version = "0.3", features = ["local-offset", "formatting", "parsing"] }
+ureq = { version = "3.4", default-features = false, features = ["rustls"] }
+
+[build-dependencies]
+miniz_oxide = "0.9"
+
+[profile.release]
+# Whole-program optimization across the launcher and its dependencies.
+lto = "fat"
+strip = true
+codegen-units = 1
+opt-level = 3
+
+# Keep on-demand glyph geometry responsive in desktop debug previews.
+[profile.dev.package.lyon_tessellation]
+opt-level = 3
+
+[profile.dev.package.ttf-parser]
+opt-level = 3

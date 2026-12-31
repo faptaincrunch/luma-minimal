@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128"><defs>
+<linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#26272b"/><stop offset="1" stop-color="#0c0c0e"/></linearGradient>
+<linearGradient id="light" x1="61" y1="24" x2="33" y2="93" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#ffffff"/><stop offset="0.5" stop-color="#d9dade"/><stop offset="1" stop-color="#8d9098"/></linearGradient>
+<linearGradient id="fold" x1="34" y1="79" x2="99" y2="100" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#ff4a4f"/><stop offset="0.5" stop-color="#df1f2a"/><stop offset="1" stop-color="#9c0f1b"/></linearGradient></defs>
+<rect width="128" height="128" rx="28" fill="url(#bg)"/><rect x=".75" y=".75" width="126.5" height="126.5" rx="27.3" fill="none" stroke="#3a3b40" stroke-width="1.5"/>
+<g transform="translate(2.2 2)"><path d="M51 24h21L53 75a4 4 0 0 0 4 5h43l-7 20H45C30 100 22 88 27 74l15-41a14 14 0 0 1 9-9Z" fill="url(#light)"/>
+<path d="M53 75a4 4 0 0 0 4 5h43l-7 20H45c-9 0-16-4-18-10Z" fill="url(#fold)"/></g></svg>

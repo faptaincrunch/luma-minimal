@@ -1,0 +1,73 @@
+Luma Minimal — acknowledgements and third-party notices
+
+Luma Minimal is a trimmed version of Luma, Copyright (c) ecklf and the Luma contributors, MIT.
+https://github.com/ecklf/lg-luma
+
+Luma is an independent project, not affiliated with LG, Apple or the other brands shown in the interface. Luma's original code and artwork are licensed under MIT.
+https://github.com/ecklf/lg-luma
+
+WEATHER ICONS
+
+Lucide icons — Lucide contributors; Feather-derived icons by Cole Bemis.
+ISC and MIT. Includes the outline weather icons and many interface controls.
+https://lucide.dev
+Full copyright and license notices: licenses/lucide.txt.
+
+WEATHER DATA
+
+Weather forecasts and location search — Open-Meteo, CC BY 4.0. Luma formats the data, converts temperature units and translates condition labels.
+https://open-meteo.com/
+https://creativecommons.org/licenses/by/4.0/
+
+FONTS
+
+Inter — Rasmus Andersson, SIL Open Font License 1.1.
+https://rsms.me/inter/
+Luma uses a subset with the optical size pinned for TV rendering.
+Full license: assets/font-license.txt.
+
+Noto Sans Hebrew — the Noto Project Authors, SIL Open Font License 1.1.
+https://github.com/notofonts/hebrew
+Full license: assets/fonts/noto-hebrew-ofl.txt.
+
+RUNTIME AND SUPPORT LIBRARIES
+
+SDL2 / SDL-webOS — SDL contributors and webOS port contributors, zlib license.
+https://github.com/webosbrew/SDL-webos
+Full copyright and license notice: licenses/sdl2.txt.
+
+Luma uses the Magic Mapper for webOS libraries by Afonso Ramos to remap remote buttons.
+https://github.com/afonsojramos/magic-mapper-webos
+The button definitions and actions are based on Magic Mapper by Andy Fraley and contributors.
+https://github.com/andrewfraley/magic_mapper
+The MIT license and copyright notices are in licenses/magic-mapper.txt.
+
+QR Code generator — Project Nayuki, MIT.
+https://www.nayuki.io/page/qr-code-generator-library
+Full copyright and license notice: licenses/qrcodegen.txt.
+
+if-addrs — MaidSafe.net limited and messense, MIT.
+https://github.com/messense/if-addrs
+Full copyright and license notice: licenses/if-addrs.txt.
+
+APP, INPUT AND FORMAT ARTWORK
+
+4K icon — Copyright (c) 2023 Phosphor Icons, MIT. Full notice: licenses/phosphor.txt.
+HDR icon — Copyright (c) 2020-2026 Paweł Kuna, Tabler Icons, MIT. Full notice: licenses/tabler.txt.
+HDR10 and HDR10+ vectors by Premeditated. Dolby Vision and Dolby Atmos marks belong to Dolby Laboratories. See ASSETS.md for artwork sources. These marks identify formats and controls, not device certification.
+
+Simple Icons contributions — CC0. Includes selected input and service marks.
+https://simpleicons.org/
+Full notice: licenses/simple-icons.txt.
+
+Jellyfin artwork — Jellyfin contributors, CC BY-SA 4.0. The original gradient and source attribution are retained.
+https://github.com/jellyfin/jellyfin-ux
+
+Other app logos and device marks identify their respective products and belong to their respective owners. Some logo artwork is public domain; other artwork retains the owner's rights. Appearance here does not imply endorsement.
+
+The bundled ASSETS.md lists individual authors, source URLs, licenses, public-domain declarations and trademark notices for every curated brand asset. Compiled vector meshes retain the source artwork's license. Live installed-app artwork comes from the TV's own installed applications, not a collected icon database.
+
+Full asset sources and notices:
+https://github.com/faptaincrunch/luma-minimal/blob/main/assets.md
+
+Thank you to all upstream authors, translators and contributors.

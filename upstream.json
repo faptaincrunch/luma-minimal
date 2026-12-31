@@ -1,0 +1,9 @@
+{
+  "repository": "ecklf/lg-luma",
+  "version": "3.29.0",
+  "commit": "0f024e574739b91c114f556f2fc10fb0796f938a",
+  "vendored": {
+    "magic-mapper-runtime": "1.6.0",
+    "magic-mapper-webos": "1.3.0"
+  }
+}

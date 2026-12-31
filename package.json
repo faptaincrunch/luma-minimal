@@ -1,0 +1,31 @@
+{
+  "name": "luma-minimal",
+  "version": "1.0.0",
+  "private": true,
+  "description": "A fast, minimal native home screen for LG TVs, based on Luma.",
+  "license": "MIT",
+  "type": "module",
+  "packageManager": "pnpm@10.34.5",
+  "engines": {
+    "node": "^22.15.0 || >=23.8.0",
+    "pnpm": ">=10 <11"
+  },
+  "scripts": {
+    "dev": "cargo run --locked --",
+    "assets": "node tools/assets.mjs",
+    "sdk": "node tools/setup-webos-sdk.mjs",
+    "build": "sh tools/build-webos.sh",
+    "package": "pnpm run assets && pnpm run build && node tools/package.mjs && node tools/homebrew.mjs",
+    "deploy": "pnpm run package && node tools/deploy.mjs",
+    "test": "node --test tests/*.test.mjs && cargo test --locked --workspace",
+    "check": "node tools/sync-version.mjs --check && oxlint --deny-warnings . && cargo clippy --locked --workspace --all-targets -- -D warnings -A clippy::chunks_exact_to_as_chunks -A clippy::manual_checked_ops",
+    "format": "cargo fmt --all && oxfmt --write .",
+    "version:sync": "node tools/sync-version.mjs"
+  },
+  "devDependencies": {
+    "@webos-tools/cli": "3.2.6",
+    "oxfmt": "0.73.0",
+    "oxlint": "1.88.0",
+    "sharp": "0.35.5"
+  }
+}
