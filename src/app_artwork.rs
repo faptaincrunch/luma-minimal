@@ -252,9 +252,10 @@ fn thumbnail(mut image: RgbaImage) -> RgbaImage {
             pixel[channel] = ((pixel[channel] as u32 * alpha + 127) / 255) as u8;
         }
     }
-    // Most installed icons are smaller than this, so the filter also has to enlarge sharply.
+    // The size of the largest favorites and of extra large icons, so those are drawn pixel for
+    // pixel. Most other icons are smaller, so the filter also has to enlarge sharply.
     let mut pixels = image::DynamicImage::ImageRgba8(image)
-        .resize(256, 256, image::imageops::FilterType::Lanczos3)
+        .resize(192, 192, image::imageops::FilterType::Lanczos3)
         .into_rgba8();
     for pixel in pixels.pixels_mut() {
         let alpha = pixel[3] as u32;

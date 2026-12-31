@@ -175,7 +175,7 @@ fn inventory_metadata_resolves_absolute_relative_and_manifest_fallback_paths() {
 fn supported_icons_decode_to_bounded_pixels_and_runtime_card_colours() {
     for format in [ImageFormat::Png, ImageFormat::Jpeg, ImageFormat::WebP] {
         let artwork = decode(&encoded(format, 400, 200, [48, 80, 112, 255])).unwrap();
-        assert_eq!(artwork.pixels.dimensions(), (256, 128));
+        assert_eq!(artwork.pixels.dimensions(), (192, 96));
         for stop in artwork.backdrop {
             for (actual, expected) in stop.into_iter().zip([48u8, 80, 112]) {
                 assert!(actual.abs_diff(expected) <= 2);
@@ -278,7 +278,7 @@ fn transparent_edges_keep_the_logo_colour_when_scaled() {
     for pixel in pixels.pixels().filter(|pixel| pixel[3] > 0) {
         assert!(pixel[0].min(pixel[1]).min(pixel[2]) >= 245, "{pixel:?}");
     }
-    let beside = pixels.get_pixel(128, 103);
+    let beside = pixels.get_pixel(96, 76);
     assert_eq!(beside[3], 0);
     assert!(beside[0] >= 245, "transparent neighbour {beside:?}");
 }
@@ -809,8 +809,8 @@ fn the_extra_large_icon_is_used_where_an_app_has_one() {
     );
     let red = |files: &HashMap<PathBuf, Vec<u8>>| {
         let image = load_local(&source, |path, _| files.get(path).cloned()).unwrap();
-        assert_eq!(image.pixels.dimensions(), (256, 256));
-        image.pixels.get_pixel(128, 128)[0]
+        assert_eq!(image.pixels.dimensions(), (192, 192));
+        image.pixels.get_pixel(96, 96)[0]
     };
     assert_eq!(red(&files), 30);
     files.remove(&directory.join("x.png"));

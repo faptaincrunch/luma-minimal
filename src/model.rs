@@ -189,9 +189,9 @@ impl IconSize {
 
     pub fn pixels(self) -> f32 {
         match self {
-            Self::Small => 112.,
-            Self::Medium => 148.,
-            Self::Large => 176.,
+            Self::Small => 122.,
+            Self::Medium => 160.,
+            Self::Large => 192.,
         }
     }
 
