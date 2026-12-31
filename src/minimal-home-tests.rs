@@ -162,3 +162,42 @@ fn the_quiet_clock_moves_a_little_every_minute() {
         assert!(a.0.abs() <= 16. && a.1.abs() <= 16.);
     }
 }
+
+#[test]
+fn the_selected_icon_has_a_moving_color_ring_that_rests_when_untouched() {
+    let rings = |state: &State| {
+        scene(state)
+            .draw
+            .into_iter()
+            .filter(|draw| matches!(draw, Draw::Ring(..)))
+            .collect::<Vec<_>>()
+    };
+    let mut state = home();
+    // Two bands, around the selected icon only. Reduced motion keeps them still.
+    assert_eq!(rings(&state).len(), 2);
+    assert!(state.ring_wait().is_none());
+    state.preferences.reduced_motion = false;
+    std::thread::sleep(Duration::from_millis(40));
+    state.dirty = false;
+    let before = state.ring.turn;
+    state.tick();
+    assert!(state.dirty && state.ring.turn != before);
+    // Only the ring is repainted, and idle work goes on between its steps.
+    assert!(!state.animating());
+    let mut tracker = crate::damage::Tracker::default();
+    let first = scene(&state).draw;
+    tracker.push(&first);
+    state.ring.turn += 0.1;
+    tracker.push(&scene(&state).draw);
+    let area = tracker.damage(1).expect("partial damage");
+    assert!(area.w < 230. && area.h < 230. && area.w > 200.);
+    // Untouched, it stops where it is and costs nothing more. Any press starts it again.
+    state.preferences.quiet_after = 0;
+    state.rest(Duration::from_secs(31));
+    assert!(state.ring_wait().is_none());
+    assert_eq!(rings(&state).len(), 2);
+    state.wake();
+    assert!(state.ring_wait().is_some());
+    state.page = Page::Settings;
+    assert!(state.ring_wait().is_none());
+}

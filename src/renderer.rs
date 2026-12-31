@@ -73,6 +73,8 @@ pub enum Draw {
     Glass(Rect, f32, Color),
     Shape(Rect, f32, f32, Color),
     RoundedGradient(Rect, f32, Color, Color),
+    /// A border whose colours run around it: rect, radius, width, turn (0 to 1) and tint.
+    Ring(Rect, f32, f32, f32, Color),
     /// One contiguous run of equidistant, normalized readings, from the first x to the last.
     Shadow(Rect, f32, f32, Color),
     Text(String, Rect, TextStyle, Color, bool),
@@ -265,6 +267,32 @@ enum Hole {
     CoveredGlass(Rect, Rect),
 }
 
+/// The colour `at` a part of the way around a ring: a white glint, then red, purple and pink.
+fn ring_color(at: f32) -> Color {
+    const STOPS: [(f32, [f32; 3]); 6] = [
+        (0., [1., 1., 1.]),
+        (0.14, [1., 0.45, 0.62]),
+        (0.38, [1., 0.16, 0.3]),
+        (0.64, [0.62, 0.3, 1.]),
+        (0.86, [1., 0.35, 0.7]),
+        (1., [1., 1., 1.]),
+    ];
+    let at = at.rem_euclid(1.);
+    let next = STOPS
+        .iter()
+        .position(|stop| stop.0 >= at)
+        .unwrap_or(STOPS.len() - 1)
+        .max(1);
+    let ((from, a), (to, b)) = (STOPS[next - 1], STOPS[next]);
+    let t = (at - from) / (to - from);
+    [
+        a[0] + (b[0] - a[0]) * t,
+        a[1] + (b[1] - a[1]) * t,
+        a[2] + (b[2] - a[2]) * t,
+        1.,
+    ]
+}
+
 fn strips([l, t, r, b]: [f32; 4], [x0, y0, x1, y1]: [f32; 4]) -> impl Iterator<Item = [f32; 4]> {
     [
         [l, t, r, y0],
@@ -409,7 +437,7 @@ fn profile_skip(command: &Draw) -> bool {
         Draw::AppImage(..) => "app",
         Draw::Shape(..) => "shape",
         Draw::Glass(..) => "glass",
-        Draw::RoundedGradient(..) => "gradient",
+        Draw::RoundedGradient(..) | Draw::Ring(..) => "gradient",
         Draw::Shadow(..) => "shadow",
         Draw::Text(..) => "text",
         Draw::Clip(_) | Draw::EdgeFade(_) => return false,
@@ -1017,12 +1045,61 @@ impl Renderer {
         border: f32,
         colors: [Color; 2],
     ) {
+        self.quad_colored(rect, part, uv, radius, border, |_, fy| {
+            std::array::from_fn(|i| colors[0][i] + (colors[1][i] - colors[0][i]) * fy)
+        });
+    }
+
+    /// The colours are set per vertex, so the border is cut into a grid fine enough for them.
+    fn ring(&mut self, rect: Rect, radius: f32, border: f32, turn: f32, tint: Color) {
+        const CELLS: usize = 12;
+        if rect.w <= 0. || rect.h <= 0. {
+            return;
+        }
+        let rect = self.snap(rect);
+        let hole = rect.inset(radius + border + 2.);
+        let start = self.vertices.len() / 14;
+        for cell in 0..CELLS * CELLS {
+            let at = |i: usize, from: f32, size: f32| from + size * i as f32 / CELLS as f32;
+            let (x, y) = (cell % CELLS, cell / CELLS);
+            let part = [
+                at(x, rect.x, rect.w),
+                at(y, rect.y, rect.h),
+                at(x + 1, rect.x, rect.w),
+                at(y + 1, rect.y, rect.h),
+            ];
+            // Nothing is painted inside the border.
+            if part[0] >= hole.x
+                && part[1] >= hole.y
+                && part[2] <= hole.x + hole.w
+                && part[3] <= hole.y + hole.h
+            {
+                continue;
+            }
+            self.quad_colored(rect, part, [0., 0., 1., 1.], radius, border, |fx, fy| {
+                let angle = (fy - 0.5).atan2(fx - 0.5) / std::f32::consts::TAU;
+                let color = ring_color(angle - turn);
+                std::array::from_fn(|i| color[i] * tint[i])
+            });
+        }
+        let count = self.vertices.len() / 14 - start;
+        self.paint_batch(start, count, self.white.id, None, false, false);
+    }
+
+    fn quad_colored(
+        &mut self,
+        rect: Rect,
+        part: [f32; 4],
+        uv: [f32; 4],
+        radius: f32,
+        border: f32,
+        color: impl Fn(f32, f32) -> Color,
+    ) {
         for (x, y) in [(0, 1), (2, 1), (0, 3), (0, 3), (2, 1), (2, 3)] {
             let (px, py) = (part[x], part[y]);
             let fx = (px - rect.x) / rect.w;
             let fy = (py - rect.y) / rect.h;
-            let color: [f32; 4] =
-                std::array::from_fn(|i| colors[0][i] + (colors[1][i] - colors[0][i]) * fy);
+            let color = color(fx, fy);
             self.vertices.extend_from_slice(&[
                 px,
                 py,
@@ -2224,6 +2301,9 @@ impl Renderer {
                     None,
                     self.translucent_interior(*rect, *radius),
                 ),
+                Draw::Ring(rect, radius, border, turn, tint) => {
+                    self.ring(*rect, *radius, *border, *turn, *tint)
+                }
                 Draw::Shadow(rect, radius, blur, color) => {
                     let hole = self.cover_after(&commands[index..], *rect).map(Hole::Skip);
                     match self.shadow_texture(rect.inset(-*blur), *radius, *blur) {

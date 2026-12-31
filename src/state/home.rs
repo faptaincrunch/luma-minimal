@@ -64,6 +64,32 @@ impl Default for Quiet {
     }
 }
 
+/// The colours running around the selected icon. They rest after a while without input, so an
+/// untouched screen costs nothing.
+pub struct FocusRing {
+    started: Instant,
+    drawn: Instant,
+    last_input: Instant,
+    /// How far around the colours are, 0 to 1.
+    pub turn: f32,
+}
+
+impl Default for FocusRing {
+    fn default() -> Self {
+        let now = Instant::now();
+        Self {
+            started: now,
+            drawn: now,
+            last_input: now,
+            turn: 0.,
+        }
+    }
+}
+
+const RING_SECONDS: f32 = 4.;
+const RING_REST: Duration = Duration::from_secs(30);
+const RING_FRAME: Duration = Duration::from_millis(33);
+
 fn smooth(t: f32) -> f32 {
     t * t * (3. - 2. * t)
 }
@@ -300,6 +326,25 @@ impl State {
         self.dirty |= changed;
     }
 
+    /// Time until the ring's next step, while it moves. It is not part of `animating`: work
+    /// that waits for an idle screen goes on between its frames.
+    pub fn ring_wait(&self) -> Option<Duration> {
+        let moving = !self.preferences.reduced_motion
+            && self.page != Page::Settings
+            && self.overlay.is_none()
+            && matches!(self.focus, Target::App(_))
+            && self.ring.last_input.elapsed() < RING_REST;
+        moving.then(|| RING_FRAME.saturating_sub(self.ring.drawn.elapsed()))
+    }
+
+    pub(super) fn tick_ring(&mut self) {
+        if self.ring_wait().is_some_and(|wait| wait.is_zero()) {
+            self.ring.drawn = Instant::now();
+            self.ring.turn = (self.ring.started.elapsed().as_secs_f32() / RING_SECONDS).fract();
+            self.dirty = true;
+        }
+    }
+
     pub(super) fn quiet_animating(&self) -> bool {
         let goals = self.quiet_goals(self.quiet.last_input.elapsed());
         (self.quiet.hidden, self.quiet.dimmed) != goals
@@ -310,6 +355,7 @@ impl State {
     pub fn wake(&mut self) -> bool {
         let quiet = self.is_quiet();
         self.quiet.last_input = Instant::now();
+        self.ring.last_input = self.quiet.last_input;
         self.dirty |= quiet;
         quiet
     }
@@ -317,12 +363,14 @@ impl State {
     /// Coming back from another app starts with an ordinary, bright Home.
     pub fn wake_now(&mut self) {
         self.quiet = Quiet::default();
+        self.ring.last_input = Instant::now();
         self.dirty = true;
     }
 
     pub fn rest(&mut self, idle: Duration) {
         if let Some(earlier) = Instant::now().checked_sub(idle) {
             self.quiet.last_input = earlier;
+            self.ring.last_input = earlier;
         }
     }
 

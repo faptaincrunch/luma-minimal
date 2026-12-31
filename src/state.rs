@@ -10,7 +10,7 @@ use serde::Serialize;
 use std::time::{Duration, Instant};
 
 mod home;
-pub use home::{HOME_NAME_GAP, HOME_NAME_HEIGHT, Quiet, cycle};
+pub use home::{FocusRing, HOME_NAME_GAP, HOME_NAME_HEIGHT, Quiet, cycle};
 
 pub const HOME_SECTION: usize = 2;
 pub const SYSTEM_SECTION: usize = 3;
@@ -306,6 +306,7 @@ pub struct State {
     pub scroll: f32,
     pub home_scroll: f32,
     pub quiet: Quiet,
+    pub ring: FocusRing,
     pub drawer_visibility: f32,
     drawer_updated: Instant,
     pub overlay: Option<Overlay>,
@@ -367,6 +368,7 @@ impl State {
             scroll: 0.,
             home_scroll: 0.,
             quiet: Quiet::default(),
+            ring: FocusRing::default(),
             drawer_visibility: 0.,
             drawer_updated: Instant::now(),
             overlay: None,
@@ -468,6 +470,7 @@ impl State {
             self.dirty = true;
         }
         self.tick_quiet(dt);
+        self.tick_ring();
         if let Some(start) = self.panel_started {
             self.dirty = true;
             let duration = match self.overlay {

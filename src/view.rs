@@ -255,6 +255,7 @@ impl Scene {
                 Draw::Glass(rect, ..)
                 | Draw::Shape(rect, ..)
                 | Draw::RoundedGradient(rect, ..)
+                | Draw::Ring(rect, ..)
                 | Draw::Shadow(rect, ..)
                 | Draw::Image(_, rect, ..)
                 | Draw::AppImage(_, rect, ..) => flip(rect),
@@ -327,6 +328,18 @@ impl Scene {
         self.border(rect.inset(-6.9), radius + 6.9, 3.7, c(0xffffff, 0.10));
         self.border(rect.inset(-3.2), radius + 3.2, 3.2, c(0xf0f0f0, 1.));
     }
+    /// The selected square icon: thicker than the edge of its neighbours, and in colour.
+    fn color_ring(&mut self, rect: Rect, radius: f32, turn: f32) {
+        for (reach, width, alpha) in [(11., 5., 0.3), (6., 6., 1.)] {
+            self.draw.push(Draw::Ring(
+                rect.inset(-reach),
+                radius + reach,
+                width,
+                turn,
+                c(0xffffff, alpha),
+            ));
+        }
+    }
     fn shadow(&mut self, rect: Rect, radius: f32, blur: f32, y: f32, alpha: f32) {
         self.draw.push(Draw::Shadow(
             Rect::new(rect.x, rect.y + y, rect.w, rect.h),
@@ -358,6 +371,7 @@ impl Scene {
             match draw {
                 Draw::Glass(_, _, color)
                 | Draw::Shape(_, _, _, color)
+                | Draw::Ring(_, _, _, _, color)
                 | Draw::Shadow(_, _, _, color)
                 | Draw::Text(_, _, _, color, _)
                 | Draw::TintedImage(_, _, _, _, color)
@@ -1121,7 +1135,9 @@ fn tile(
             c(0xededed, 1.),
         );
     }
-    if focused {
+    if focused && square {
+        out.color_ring(rect, radius, state.ring.turn);
+    } else if focused {
         out.ring(rect, radius);
     }
     if square && state.preferences.show_app_names {

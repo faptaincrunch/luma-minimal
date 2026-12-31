@@ -2562,6 +2562,10 @@ fn run() -> Result<(), String> {
         } else {
             100
         };
+        let timeout = match state.ring_wait() {
+            Some(wait) if visible => timeout.min(wait.as_millis() as u32 + 1),
+            _ => timeout,
+        };
         queued_event = sdl_events::wait(&mut events, timeout, webos);
     }
     if text_input_session.mode != text_input::Mode::Off {
