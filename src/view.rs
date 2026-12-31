@@ -23,6 +23,8 @@ const SIDEBAR_WIDTH: f32 = SETTINGS_X - SETTINGS_MARGIN - SETTINGS_GAP;
 pub(crate) const APP_CARD_RADIUS: f32 = 19.2;
 /// Corner radius of a square icon as a share of its size.
 const ICON_RADIUS: f32 = 0.225;
+/// The light edge that separates a dark square icon from a dark wallpaper.
+const ICON_EDGE: f32 = 0.5;
 const COMPANION_BACKGROUND: u32 = 0x1b2023;
 
 fn input_icon_width(name: &str, size: f32) -> f32 {
@@ -1075,6 +1077,9 @@ fn tile(
         if focused { 0.4 } else { 0.165 },
     );
     let favorite_color = app_face(out, assets, app, rect, state.preferences.language, radius);
+    if square && !focused {
+        out.border(rect, radius, 2., c(0xffffff, ICON_EDGE));
+    }
     if !square
         && state
             .preferences
