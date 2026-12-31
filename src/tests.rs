@@ -642,14 +642,14 @@ fn hebrew_left_reveals_the_next_offscreen_favorite() {
         .inventory
         .apps
         .iter()
-        .take(10)
+        .take(12)
         .map(|app| app.id.clone())
         .collect();
     state.preferences.favorites = Some(favorites.clone());
-    state.focus = Target::App(favorites[6].clone());
+    state.focus = Target::App(favorites[7].clone());
     state.navigate(Direction::Left);
     state.reveal_focus(&controls(&state));
-    assert_eq!(state.focus, Target::App(favorites[7].clone()));
+    assert_eq!(state.focus, Target::App(favorites[8].clone()));
     let rect = scene(&state).require_control(&state.focus).rect;
     assert!((rect.x - crate::state::HOME_STRIP_LEFT).abs() < 0.1);
 }
@@ -1355,7 +1355,7 @@ fn delete_confirmation_defaults_to_cancel_and_back_restores_side_popup() {
             _ => None,
         })
         .collect();
-    assert_eq!(action_icons.len(), 6);
+    assert_eq!(action_icons.len(), 5);
     assert!(
         action_icons
             .iter()

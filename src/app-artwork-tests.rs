@@ -787,3 +787,32 @@ fn reset_discards_prefetch_backlog_and_queued_requests() {
     assert!(service.cache.borrow().entries.contains_key(&current));
     assert!(observed.try_recv().is_err());
 }
+
+#[test]
+fn the_extra_large_icon_is_used_where_an_app_has_one() {
+    let directory = Path::new(ROOTS[1]).join("sample");
+    let manifest = json!({"id":"sample", "icon":"s.png", "largeIcon":"l.png",
+        "extraLargeIcon":"x.png"});
+    let solid = |size, red| encoded(ImageFormat::Png, size, size, [red, 0, 0, 255]);
+    let mut files = HashMap::from([
+        (
+            directory.join("appinfo.json"),
+            serde_json::to_vec(&manifest).unwrap(),
+        ),
+        (directory.join("s.png"), solid(80, 10)),
+        (directory.join("l.png"), solid(130, 20)),
+        (directory.join("x.png"), solid(192, 30)),
+    ]);
+    let source = Source::new(
+        "sample",
+        &json!({"folderPath": directory, "largeIcon": "l.png"}),
+    );
+    let red = |files: &HashMap<PathBuf, Vec<u8>>| {
+        let image = load_local(&source, |path, _| files.get(path).cloned()).unwrap();
+        assert_eq!(image.pixels.dimensions(), (256, 256));
+        image.pixels.get_pixel(128, 128)[0]
+    };
+    assert_eq!(red(&files), 30);
+    files.remove(&directory.join("x.png"));
+    assert_eq!(red(&files), 20);
+}

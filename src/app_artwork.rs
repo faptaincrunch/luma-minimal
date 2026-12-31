@@ -122,6 +122,8 @@ const PREFETCH_SLOTS: usize = 8;
 pub struct Source {
     pub id: String,
     directory: Option<PathBuf>,
+    // 192 pixels where an app provides it; the large icon has only 130.
+    extra_large_icon: Option<String>,
     large_icon: Option<String>,
     icon: Option<String>,
     // Part of the cache key: an app update changes it, so its icon is read
@@ -143,6 +145,7 @@ impl Source {
                 p.components().all(|c| !matches!(c, Component::ParentDir))
                     && ROOTS.iter().any(|root| p.parent() == Some(Path::new(root)))
             }),
+            extra_large_icon: text("extraLargeIcon").map(str::to_owned),
             large_icon: text("largeIcon").map(str::to_owned),
             icon: text("icon").map(str::to_owned),
             version: text("version").map(str::to_owned),
@@ -239,7 +242,7 @@ fn decode(bytes: &[u8]) -> Option<Artwork> {
     })
 }
 
-/// Scales with premultiplied alpha, so the colour of transparent pixels (often black) never
+/// Scales to the texture size with premultiplied alpha, so the colour of transparent pixels (often black) never
 /// darkens antialiased edges. Transparent texels then take their neighbours' colour, which
 /// the GPU's linear filter blends in at the logo's edge.
 fn thumbnail(mut image: RgbaImage) -> RgbaImage {
@@ -249,8 +252,9 @@ fn thumbnail(mut image: RgbaImage) -> RgbaImage {
             pixel[channel] = ((pixel[channel] as u32 * alpha + 127) / 255) as u8;
         }
     }
+    // Most installed icons are smaller than this, so the filter also has to enlarge sharply.
     let mut pixels = image::DynamicImage::ImageRgba8(image)
-        .thumbnail(256, 256)
+        .resize(256, 256, image::imageops::FilterType::Lanczos3)
         .into_rgba8();
     for pixel in pixels.pixels_mut() {
         let alpha = pixel[3] as u32;
@@ -513,6 +517,8 @@ fn load_local(
                 .and_then(Value::as_str)
         };
         for icon in [
+            source.extra_large_icon.as_deref(),
+            manifest_icon("extraLargeIcon"),
             source.large_icon.as_deref(),
             manifest_icon("largeIcon"),
             source.icon.as_deref(),

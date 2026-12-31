@@ -678,6 +678,7 @@ fn icon_discovery_uses_live_installation_then_manifest_and_default_fallbacks() {
     let source = files::IconSource {
         id: "sample".into(),
         directory: Some(dir.into()),
+        extra_large_icon: None,
         large_icon: None,
         icon: None,
     };
@@ -697,6 +698,7 @@ fn icon_limits_are_aggregate_and_duplicate_paths_are_not_read_twice() {
     let source = files::IconSource {
         id: "sample".into(),
         directory: None,
+        extra_large_icon: None,
         large_icon: None,
         icon: None,
     };
@@ -719,6 +721,7 @@ fn icon_paths_cannot_escape_but_shell_punctuation_remains_literal() {
         let source = files::IconSource {
             id: "sample".into(),
             directory: None,
+            extra_large_icon: None,
             large_icon: None,
             icon: Some(icon.into()),
         };
@@ -727,6 +730,7 @@ fn icon_paths_cannot_escape_but_shell_punctuation_remains_literal() {
     let source = files::IconSource {
         id: "sample".into(),
         directory: None,
+        extra_large_icon: None,
         large_icon: None,
         icon: Some(name.into()),
     };
@@ -742,6 +746,7 @@ fn invalid_ids_and_unrelated_manifests_cannot_select_private_artwork() {
     let mut s = files::IconSource {
         id: "../etc".into(),
         directory: None,
+        extra_large_icon: None,
         large_icon: None,
         icon: None,
     };

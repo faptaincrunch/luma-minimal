@@ -36,6 +36,8 @@ fn resolve(directory: &Path, icon: &str) -> Option<PathBuf> {
 pub struct IconSource {
     pub id: String,
     pub directory: Option<String>,
+    #[serde(default)]
+    pub extra_large_icon: Option<String>,
     pub large_icon: Option<String>,
     pub icon: Option<String>,
 }
@@ -66,6 +68,8 @@ pub fn read_icons(system: &impl System, source: &IconSource) -> Result<Value> {
             .filter(|m| m["id"] == source.id)
             .unwrap_or(Value::Null);
         for icon in [
+            source.extra_large_icon.as_deref(),
+            manifest["extraLargeIcon"].as_str(),
             source.large_icon.as_deref(),
             manifest["largeIcon"].as_str(),
             source.icon.as_deref(),

@@ -5,8 +5,8 @@ use crate::{
     renderer::{Color, Draw, TextStyle, WHITE},
     state::{
         APPS_COLUMNS, APPS_SECTION, Control, DRAWER_NAME_HEIGHT, DRAWER_TILE, DRAWER_TOP,
-        HOME_NAME_GAP, HOME_NAME_HEIGHT, HOME_SECTION, HOME_TILE_HEIGHT, HomeRow, INPUTS_SECTION,
-        KEYS, Overlay, Page, Rect, SETTINGS_MARGIN, SETTINGS_RIGHT, SETTINGS_WIDTH, SETTINGS_X,
+        HOME_NAME_GAP, HOME_NAME_HEIGHT, HOME_SECTION, HOME_TILE_HEIGHT, INPUTS_SECTION, KEYS,
+        Overlay, Page, Rect, SETTINGS_MARGIN, SETTINGS_RIGHT, SETTINGS_WIDTH, SETTINGS_X,
         SYSTEM_SECTION, State, Subpage, TV_INPUT_ROW, Target, TextField, TvInput,
     },
     weather::Unit,
@@ -709,7 +709,7 @@ fn scene_ltr(state: &State, assets: &Assets, now: OffsetDateTime, behind_switche
             Overlay::Options { id, .. } => out
                 .controls
                 .iter()
-                .find(|control| control.target == Target::App(id.clone()) || control.target == Target::RowApp(id.clone()))
+                .find(|control| control.target == Target::App(id.clone()))
                 .map(|control| control.rect),
             _ => None,
         };
@@ -1004,8 +1004,6 @@ pub fn options_menu_draws(state: &State, assets: &Assets) -> Vec<Draw> {
         "open",
         "removeFavorite",
         "addFavorite",
-        "removeRow",
-        "addRow",
         "showApp",
         "hideApp",
         "move",
@@ -1023,7 +1021,6 @@ pub fn options_menu_draws(state: &State, assets: &Assets) -> Vec<Draw> {
         "arrow",
         "heart",
         "heart-filled",
-        "house",
         "eye",
         "eye-off",
         "left",
@@ -1041,16 +1038,17 @@ fn tile(
     assets: &Assets,
     app: &App,
     rect: Rect,
-    row: Option<HomeRow>,
+    favorites: bool,
 ) -> bool {
     let square = rect.w == rect.h;
-    let target = row.map_or_else(
-        || Target::App(app.id.clone()),
-        |row| State::home_target(row, &app.id),
-    );
+    let target = Target::App(app.id.clone());
     out.control(target.clone(), rect, true);
-    let viewport = row.map_or_else(|| state.content_viewport(), |row| state.strip_viewport(row));
-    let top = if row.is_some() || state.page == Page::Apps {
+    let viewport = if favorites {
+        state.strip_viewport()
+    } else {
+        state.content_viewport()
+    };
+    let top = if favorites || state.page == Page::Apps {
         0.
     } else {
         MAIN_TOP
@@ -1421,7 +1419,7 @@ fn home(out: &mut Scene, state: &State, assets: &Assets, now: OffsetDateTime) {
     home_clock(out, state, assets, now);
     out.fade(start, 1. - drawer, 1.);
     let start = out.draw.len();
-    home_rows(out, state, assets);
+    home_favorites(out, state, assets);
     let shown = (1. - drawer) * (1. - state.quiet_hidden());
     if shown <= 0. {
         out.draw.truncate(start);
@@ -1536,12 +1534,12 @@ fn home_clock(out: &mut Scene, state: &State, assets: &Assets, now: OffsetDateTi
     }
 }
 
-fn home_rows(out: &mut Scene, state: &State, assets: &Assets) {
+fn home_favorites(out: &mut Scene, state: &State, assets: &Assets) {
     let language = state.preferences.language;
     if state.inventory.apps.is_empty() {
         out.draw.push(Draw::Clip(None));
         if state.loading {
-            let strip = state.strip_for(HomeRow::Favorites, 4);
+            let strip = state.strip_for(4);
             for index in 0..4 {
                 let rect = strip.rect(index);
                 out.shape(rect, rect.w * ICON_RADIUS, c(0xffffff, 0.06));
@@ -1562,32 +1560,19 @@ fn home_rows(out: &mut Scene, state: &State, assets: &Assets) {
         }
         return;
     }
-    for row in [HomeRow::Favorites, HomeRow::More] {
-        let shown = match row {
-            HomeRow::Favorites => 1.,
-            HomeRow::More => state.row_progress(),
-        };
-        if shown <= 0. {
-            continue;
-        }
-        let apps = state.home_apps(row);
-        let strip = state.strip_for(row, apps.len());
+    let apps = state.favorite_apps();
+    let strip = state.strip_for(apps.len());
+    out.draw.push(Draw::Clip(Some(state.strip_viewport())));
+    let mut cards = Vec::new();
+    for (index, app) in apps.iter().enumerate() {
         let start = out.draw.len();
-        out.draw.push(Draw::Clip(Some(state.strip_viewport(row))));
-        let mut cards = Vec::new();
-        for (index, app) in apps.iter().enumerate() {
-            let start = out.draw.len();
-            let focused = tile(out, state, assets, app, strip.rect(index), Some(row));
-            cards.push((start, out.draw.len(), focused));
-        }
-        batch_cards(&mut out.draw, &cards);
-        out.draw.push(Draw::Clip(None));
-        if shown < 1. {
-            out.fade(start, shown, 1.);
-        }
+        let focused = tile(out, state, assets, app, strip.rect(index), true);
+        cards.push((start, out.draw.len(), focused));
     }
-    // A small mark shows that Down has more to offer.
-    if !state.row_shown() && state.row_visibility == 0. && !state.row_apps().is_empty() {
+    batch_cards(&mut out.draw, &cards);
+    out.draw.push(Draw::Clip(None));
+    // A small mark shows that Down opens the app list.
+    if !state.drawer_apps().is_empty() {
         out.icon(
             assets,
             "chevron-down",
@@ -1648,7 +1633,7 @@ fn library_grid(out: &mut Scene, state: &State, assets: &Assets) {
             assets,
             app,
             Rect::new(x, y + rise, DRAWER_TILE, DRAWER_TILE),
-            None,
+            false,
         );
         cards.push((start, out.draw.len(), focused));
         // Reveal and scroll against the final layout, not the moving presentation.
@@ -2788,7 +2773,7 @@ fn settings_content(out: &mut Scene, state: &State, assets: &Assets) {
                 for (column, app) in row.iter().enumerate() {
                     let rect = Rect::new(SETTINGS_X + column as f32 * 380., y - s, 360., 202.5);
                     let start = out.draw.len();
-                    let focused = tile(out, state, assets, app, rect, None);
+                    let focused = tile(out, state, assets, app, rect, false);
                     if state.preferences.hidden.contains(&app.id) {
                         let badge = Rect::new(rect.x + 12., rect.y + 12., 30., 30.);
                         out.shape(badge, 15., c(0x202020, 0.85));
@@ -3040,7 +3025,7 @@ fn wait_label(language: Language, seconds: u16) -> String {
 fn home_settings(out: &mut Scene, state: &State, assets: &Assets) {
     use crate::state::{
         APP_NAMES_SETTING, APP_SORTING_SETTING, DIM_LEVEL_SETTING, DIM_SETTING,
-        FAVORITE_SIZE_SETTING, HOME_ROWS, QUIET_SETTING, ROW_SIZE_SETTING, WEATHER_SETTING,
+        FAVORITE_SIZE_SETTING, HOME_ROWS, QUIET_SETTING, WEATHER_SETTING,
     };
     let language = state.preferences.language;
     let preferences = &state.preferences;
@@ -3087,12 +3072,6 @@ fn home_settings(out: &mut Scene, state: &State, assets: &Assets) {
                 "favoriteSize",
                 "heart",
                 language.t(preferences.favorite_size.label_key()).to_owned(),
-                false,
-            ),
-            Target::Setting(ROW_SIZE_SETTING) => (
-                "rowSize",
-                "grid",
-                language.t(preferences.row_size.label_key()).to_owned(),
                 false,
             ),
             Target::Setting(APP_NAMES_SETTING) => (
@@ -3497,16 +3476,14 @@ fn options(out: &mut Scene, state: &State, assets: &Assets, id: &str, anchor: Op
     } else {
         crate::platform::can_uninstall(id)
     };
-    // Move works where the icon stands: in one of Home's own rows.
-    let in_row = !favorite && state.in_home_row(id);
     let movable = !background
         && state.can_move_app()
-        && (favorite || in_row)
+        && favorite
         && !state.preferences.hidden.iter().any(|item| item == id);
     let count = if background {
         1 + usize::from(deletable)
     } else {
-        4 + usize::from(movable) + usize::from(deletable)
+        3 + usize::from(movable) + usize::from(deletable)
     };
     let height = 22.4 + count as f32 * 76.8;
     let card = anchor.unwrap_or(Rect::new(460., 380., 256., 153.6));
@@ -3563,20 +3540,16 @@ fn options(out: &mut Scene, state: &State, assets: &Assets, id: &str, anchor: Op
                 },
             ),
             (
-                Target::Option(3),
-                language.t(if in_row { "removeRow" } else { "addRow" }),
-            ),
-            (
                 Target::Option(1),
                 language.t(if hidden { "showApp" } else { "hideApp" }),
             ),
             (Target::Option(2), language.t("deleteApp")),
         ]
         .into_iter()
-        .take(if deletable { 5 } else { 4 })
+        .take(if deletable { 4 } else { 3 })
         .collect();
         if movable {
-            actions.insert(3, (Target::MoveApp, language.t("move")));
+            actions.insert(2, (Target::MoveApp, language.t("move")));
         }
         actions
     };
@@ -3630,7 +3603,6 @@ fn options(out: &mut Scene, state: &State, assets: &Assets, id: &str, anchor: Op
                         "heart"
                     }
                 }
-                Target::Option(3) => "house",
                 Target::Option(1) => {
                     if hidden {
                         "eye"

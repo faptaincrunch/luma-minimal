@@ -9458,9 +9458,6 @@
   "favoriteSize": {
     "en": "Favorites size"
   },
-  "rowSize": {
-    "en": "Second row size"
-  },
   "quietAfter": {
     "en": "Hide icons after"
   },
@@ -9478,17 +9475,5 @@
   },
   "sizeLarge": {
     "en": "Large"
-  },
-  "addRow": {
-    "en": "Add to second row"
-  },
-  "removeRow": {
-    "en": "Remove from second row"
-  },
-  "rowAdded": {
-    "en": "{app} added to the second row."
-  },
-  "rowRemoved": {
-    "en": "{app} removed from the second row."
   }
 }

@@ -10,7 +10,7 @@ use serde::Serialize;
 use std::time::{Duration, Instant};
 
 mod home;
-pub use home::{HOME_NAME_GAP, HOME_NAME_HEIGHT, HomeRow, Quiet, cycle};
+pub use home::{HOME_NAME_GAP, HOME_NAME_HEIGHT, Quiet, cycle};
 
 pub const HOME_SECTION: usize = 2;
 pub const SYSTEM_SECTION: usize = 3;
@@ -51,19 +51,17 @@ pub const TV_INPUT_ROW: usize = 18;
 pub const APP_SORTING_SETTING: usize = 10;
 pub const WEATHER_SETTING: usize = 30;
 pub const FAVORITE_SIZE_SETTING: usize = 31;
-pub const ROW_SIZE_SETTING: usize = 32;
 pub const APP_NAMES_SETTING: usize = 33;
 pub const QUIET_SETTING: usize = 34;
 pub const DIM_SETTING: usize = 35;
 pub const DIM_LEVEL_SETTING: usize = 36;
-pub const HOME_ROWS: [Target; 12] = [
+pub const HOME_ROWS: [Target; 11] = [
     Target::DateToggle,
     Target::DateFormat,
     Target::Setting(WEATHER_SETTING),
     Target::WeatherLocation,
     Target::WeatherTemperature,
     Target::Setting(FAVORITE_SIZE_SETTING),
-    Target::Setting(ROW_SIZE_SETTING),
     Target::Setting(APP_NAMES_SETTING),
     Target::Setting(APP_SORTING_SETTING),
     Target::Setting(QUIET_SETTING),
@@ -126,8 +124,6 @@ pub enum Target {
     LumaSettings,
     TvSettings,
     App(String),
-    /// An app in Home's second row.
-    RowApp(String),
     Input(String),
     Sidebar(usize),
     Setting(usize),
@@ -301,9 +297,6 @@ pub struct State {
     pub subpage: Option<Subpage>,
     pub scroll: f32,
     pub home_scroll: f32,
-    pub row_scroll: f32,
-    pub row_open: bool,
-    pub row_visibility: f32,
     pub quiet: Quiet,
     pub drawer_visibility: f32,
     drawer_updated: Instant,
@@ -364,9 +357,6 @@ impl State {
             subpage: None,
             scroll: 0.,
             home_scroll: 0.,
-            row_scroll: 0.,
-            row_open: false,
-            row_visibility: 0.,
             quiet: Quiet::default(),
             drawer_visibility: 0.,
             drawer_updated: Instant::now(),
@@ -468,20 +458,6 @@ impl State {
             };
             self.dirty = true;
         }
-        let goal = if self.row_shown() { 1. } else { 0. };
-        if self.row_visibility != goal {
-            let step = if self.preferences.reduced_motion {
-                1.
-            } else {
-                dt / 0.22
-            };
-            self.row_visibility = if goal > self.row_visibility {
-                (self.row_visibility + step).min(goal)
-            } else {
-                (self.row_visibility - step).max(goal)
-            };
-            self.dirty = true;
-        }
         self.tick_quiet(dt);
         if let Some(start) = self.panel_started {
             self.dirty = true;
@@ -529,7 +505,6 @@ impl State {
 
     pub fn animating(&self) -> bool {
         (self.drawer_visibility != if self.page == Page::Apps { 1. } else { 0. })
-            || (self.row_visibility != if self.row_shown() { 1. } else { 0. })
             || self.quiet_animating()
             || self.previous_background.is_some()
             || self.panel_started.is_some()
@@ -568,7 +543,6 @@ impl State {
         self.scroll = 0.;
         if self.page == Page::Home {
             self.home_scroll = 0.;
-            self.close_row();
         }
         self.overlay = None;
         self.moving = None;
@@ -741,20 +715,16 @@ impl State {
             .rev()
             .find(|control| {
                 // Moving presentations are not pointer targets until they reach their layout.
-                if matches!(control.target, Target::App(_) | Target::RowApp(_))
+                if matches!(control.target, Target::App(_))
                     && ((self.page == Page::Apps && self.drawer_visibility < 1.)
-                        || (self.page == Page::Home
-                            && (self.drawer_visibility > 0.
-                                || self.row_visibility != if self.row_shown() { 1. } else { 0. })))
+                        || (self.page == Page::Home && self.drawer_visibility > 0.))
                 {
                     return false;
                 }
                 let viewport = if control.target == Target::AttributionText {
                     self.attributions_viewport()
                 } else if self.page == Page::Home && matches!(control.target, Target::App(_)) {
-                    self.strip_viewport(HomeRow::Favorites)
-                } else if matches!(control.target, Target::RowApp(_)) {
-                    self.strip_viewport(HomeRow::More)
+                    self.strip_viewport()
                 } else if matches!(control.target, Target::Background(_)) {
                     self.backgrounds_viewport()
                 } else if self.managing_apps() && matches!(control.target, Target::App(_)) {
@@ -807,36 +777,15 @@ impl State {
         {
             return false;
         }
-        let over = position.and_then(|(x, y)| {
-            [HomeRow::Favorites, HomeRow::More]
-                .into_iter()
-                .find(|&row| {
-                    (row == HomeRow::Favorites || self.row_shown())
-                        && self.strip_viewport(row).contains(x, y)
-                })
-        });
         let sideways = self.page == Page::Home && x != 0.;
         if sideways {
-            let row = over.unwrap_or(HomeRow::Favorites);
-            let pitch = self.strip(row).pitch;
-            self.scroll_home(row, x * pitch);
+            let pitch = self.strip().pitch;
+            self.scroll_home(x * pitch);
         } else if self.page == Page::Home {
-            if y < 0. && !self.row_shown() && !self.row_apps().is_empty() {
-                self.row_open = true;
-                self.dirty = true;
-                return true;
-            }
             if y < 0. && !self.drawer_apps().is_empty() {
                 self.open(1);
                 self.focus = self.first_content();
                 self.pointer = true;
-                return true;
-            }
-            if y > 0. && self.row_open {
-                self.close_row();
-                self.focus = self.first_content();
-                self.pointer = true;
-                self.dirty = true;
                 return true;
             }
             return false;
@@ -950,13 +899,7 @@ impl State {
 
     pub fn reconcile_focus(&mut self) {
         if self.page == Page::Home {
-            self.scroll_home(HomeRow::Favorites, 0.);
-            self.scroll_home(HomeRow::More, 0.);
-        }
-        if let Target::RowApp(id) = &self.focus
-            && !self.in_home_row(id)
-        {
-            self.focus = self.first_content();
+            self.scroll_home(0.);
         }
         if let Target::App(id) = &self.focus
             && !self.apps().iter().any(|app| &app.id == id)
@@ -990,11 +933,6 @@ impl State {
                 .apps()
                 .first()
                 .map(|app| Target::App(app.id.clone()))
-                .or_else(|| {
-                    self.row_apps()
-                        .first()
-                        .map(|app| Target::RowApp(app.id.clone()))
-                })
                 .unwrap_or(if self.error.is_some() {
                     Target::Retry
                 } else if self.preferences.show_weather
@@ -1050,7 +988,7 @@ impl State {
     /// Pointer paths deliberately do not call this method.
     pub fn reveal_focus(&mut self, controls: &[Control]) -> bool {
         let previous = self.scroll;
-        let previous_home = (self.home_scroll, self.row_scroll);
+        let previous_home = self.home_scroll;
         if self.page == Page::Home {
             self.reveal_home_focus();
         }
@@ -1088,7 +1026,7 @@ impl State {
                 }
             }
         }
-        let moved = self.scroll != previous || (self.home_scroll, self.row_scroll) != previous_home;
+        let moved = self.scroll != previous || self.home_scroll != previous_home;
         self.dirty |= moved;
         moved
     }
@@ -1737,9 +1675,7 @@ impl State {
             if self.page == Page::Home && self.focus == Target::WeatherConfigure {
                 match direction {
                     Direction::Down => match self.first_content() {
-                        target @ (Target::App(_) | Target::RowApp(_)) => {
-                            self.focus(target, controls)
-                        }
+                        target @ Target::App(_) => self.focus(target, controls),
                         _ => self.open_apps(),
                     },
                     Direction::Up => self.focus(self.first_input_target(), controls),
@@ -1786,7 +1722,6 @@ impl State {
                                 | Target::Setting(
                                     APP_SORTING_SETTING
                                         | FAVORITE_SIZE_SETTING
-                                        | ROW_SIZE_SETTING
                                         | QUIET_SETTING
                                         | DIM_SETTING
                                         | DIM_LEVEL_SETTING
@@ -2282,7 +2217,7 @@ impl State {
                 self.animate_panel();
                 self.dirty = true;
             }
-        } else if let Target::App(id) | Target::RowApp(id) = &self.focus {
+        } else if let Target::App(id) = &self.focus {
             self.overlay = Some(Overlay::Options {
                 id: id.clone(),
                 restore: self.focus.clone(),
@@ -2866,7 +2801,7 @@ impl State {
                 return vec![Effect::Launch("com.palm.app.settings".into())];
             }
             Target::App(_) if self.managing_apps() && !self.launching => self.options(),
-            Target::App(id) | Target::RowApp(id) | Target::Input(id) if !self.launching => {
+            Target::App(id) | Target::Input(id) if !self.launching => {
                 if matches!(self.overlay, Some(Overlay::Inputs)) {
                     self.back();
                 }
@@ -3016,10 +2951,6 @@ impl State {
                     }
                     FAVORITE_SIZE_SETTING => {
                         let size = &mut self.preferences.favorite_size;
-                        *size = cycle(&IconSize::ALL, *size);
-                    }
-                    ROW_SIZE_SETTING => {
-                        let size = &mut self.preferences.row_size;
                         *size = cycle(&IconSize::ALL, *size);
                     }
                     APP_NAMES_SETTING => {
@@ -3307,18 +3238,11 @@ impl State {
             Target::MoveApp => {
                 if let Some(Overlay::Options { id, .. }) = &self.overlay
                     && self.can_move_app()
-                    && (self.in_home_row(id)
-                        || self.favorite_apps().iter().any(|app| &app.id == id))
+                    && self.favorite_apps().iter().any(|app| &app.id == id)
                 {
                     let id = id.clone();
-                    let row = if self.in_home_row(&id) {
-                        HomeRow::More
-                    } else {
-                        HomeRow::Favorites
-                    };
                     self.open(0);
-                    self.row_open = row == HomeRow::More;
-                    self.focus = Self::home_target(row, &id);
+                    self.focus = Target::App(id.clone());
                     self.reveal_home_focus();
                     self.moving = Some(id);
                     self.notice = None;
@@ -3349,7 +3273,7 @@ impl State {
                     return vec![];
                 };
                 self.panel_started = None;
-                let row = self.home_focus_of(&restore);
+                let place = self.favorite_index(&restore);
                 let old_ids: Vec<_> = self.apps().iter().map(|a| a.id.clone()).collect();
                 let old_index = old_ids.iter().position(|item| item == &id).unwrap_or(0);
                 let mut favorites = self.preferences.favorites(&self.inventory.apps);
@@ -3377,13 +3301,6 @@ impl State {
                     }
                     self.preferences.hidden.retain(|item| item != &id);
                     self.preferences.favorites = Some(favorites);
-                } else if index == 3 {
-                    let key = if self.toggle_home_row(&id) {
-                        "rowAdded"
-                    } else {
-                        "rowRemoved"
-                    };
-                    self.notify(self.preferences.language.format(key, &[("app", &title)]));
                 } else if index == 1 {
                     if self.preferences.hidden.contains(&id) {
                         self.preferences.hidden.retain(|item| item != &id);
@@ -3404,16 +3321,14 @@ impl State {
                 self.refresh_mapper_apps();
                 self.focus = restore;
                 self.pointer = false;
-                if let Some((row, old_index)) = row {
-                    // Stay at the same place in the same row after its app left it.
-                    if self.home_focus().is_none() {
-                        let apps = self.home_apps(row);
+                if let Some(old_index) = place {
+                    // Stay at the same place after the favorite left it.
+                    if self.favorite_index(&self.focus).is_none() {
+                        let apps = self.favorite_apps();
                         self.focus = apps
                             .get(old_index.min(apps.len().saturating_sub(1)))
-                            .map_or_else(
-                                || self.first_content(),
-                                |app| Self::home_target(row, &app.id),
-                            );
+                            .map(|app| Target::App(app.id.clone()))
+                            .unwrap_or_else(|| self.first_content());
                     }
                 } else if let Target::App(id) = &self.focus {
                     let apps = self.apps();

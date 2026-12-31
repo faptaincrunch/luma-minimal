@@ -884,21 +884,16 @@ mod tests {
     use super::*;
 
     /// Labels of the minimal Home. Other languages show them in English.
-    const ENGLISH_ONLY: [&str; 14] = [
+    const ENGLISH_ONLY: [&str; 9] = [
         "secondsShort",
         "minutesShort",
         "favoriteSize",
-        "rowSize",
         "quietAfter",
         "dimAfter",
         "dimLevel",
         "sizeSmall",
         "sizeMedium",
         "sizeLarge",
-        "addRow",
-        "removeRow",
-        "rowAdded",
-        "rowRemoved",
     ];
 
     #[test]

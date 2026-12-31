@@ -7,11 +7,11 @@ LG C5 and C6. It is not affiliated with Luma or LG.
 ## What it does
 
 - **Home** shows a large clock, the date, the weather and one row of large favorites.
-- **Down** shows a second row of apps. **Down** again opens the list of every app. **Up** goes back.
-- **Hold OK** on an app to move it, or to add it to or remove it from either row.
+- **Down** opens the list of every app. **Up** goes back.
+- **Hold OK** on an app to move it, or to add it to or remove it from the favorites.
 - **Quiet mode** hides the icons after 30 seconds, dims the screen after a minute and moves the
   clock a few pixels every minute. The first press only wakes it.
-- **Settings → Home** has the icon sizes and the Quiet mode times.
+- **Settings → Home** has the icon size and the Quiet mode times.
 - The app switcher, quick settings, input list and remote button remapping are Luma's.
 
 ## Install

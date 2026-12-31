@@ -1,13 +1,9 @@
-//! The minimal Home: a favorites row, a second row revealed with Down, and Quiet mode.
+//! The minimal Home: one row of favorites, the app list below it, and Quiet mode.
 use super::*;
 
 pub const HOME_BOTTOM: f32 = 76.;
 pub const HOME_NAME_GAP: f32 = 14.;
 pub const HOME_NAME_HEIGHT: f32 = 30.;
-/// Space between the two rows, including the focus ring of either.
-const HOME_ROW_GAP: f32 = 46.;
-/// Without an own selection the second row offers this many apps.
-const HOME_ROW_DEFAULT: usize = 10;
 
 const HIDE_SECONDS: f32 = 0.7;
 const DIM_SECONDS: f32 = 2.;
@@ -28,12 +24,6 @@ const CLOCK_WALK: [(f32, f32); 12] = [
     (-9., 0.),
     (-5., -3.),
 ];
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum HomeRow {
-    Favorites,
-    More,
-}
 
 /// One horizontal row of square icons, in logical pixels.
 #[derive(Clone, Copy, Debug)]
@@ -91,62 +81,7 @@ fn approach(value: &mut f32, goal: f32, step: f32) -> bool {
 }
 
 impl State {
-    // ---- Rows -------------------------------------------------------------------------
-
-    /// The second row: the owner's choice, or the first other apps until there is one.
-    pub fn row_apps(&self) -> Vec<&App> {
-        let favorites = self.preferences.favorites(&self.inventory.apps);
-        let shown =
-            |app: &&App| !self.preferences.hidden.contains(&app.id) && !favorites.contains(&app.id);
-        if let Some(ids) = &self.preferences.home_row {
-            return ids
-                .iter()
-                .filter_map(|id| self.inventory.apps.iter().find(|app| &app.id == id))
-                .filter(shown)
-                .collect();
-        }
-        let mut apps: Vec<_> = self.inventory.apps.iter().filter(shown).collect();
-        apps.sort_by_cached_key(|app| self.preferences.app_sort_key(app));
-        apps.truncate(HOME_ROW_DEFAULT);
-        apps
-    }
-
-    pub fn home_apps(&self, row: HomeRow) -> Vec<&App> {
-        match row {
-            HomeRow::Favorites => self.favorite_apps(),
-            HomeRow::More => self.row_apps(),
-        }
-    }
-
-    pub fn in_home_row(&self, id: &str) -> bool {
-        self.row_apps().iter().any(|app| app.id == id)
-    }
-
-    /// Adds or removes an app from the second row, fixing the automatic choice first.
-    pub(super) fn toggle_home_row(&mut self, id: &str) -> bool {
-        let mut ids: Vec<_> = self.row_apps().iter().map(|app| app.id.clone()).collect();
-        let present = ids.iter().any(|known| known == id);
-        if present {
-            ids.retain(|known| known != id);
-        } else {
-            let mut favorites = self.preferences.favorites(&self.inventory.apps);
-            favorites.retain(|known| known != id);
-            self.preferences.favorites = Some(favorites);
-            self.preferences.hidden.retain(|known| known != id);
-            ids.push(id.to_owned());
-        }
-        self.preferences.home_row = Some(ids);
-        !present
-    }
-
-    /// Down from the favorites shows the second row. Without favorites it is always there.
-    pub fn row_shown(&self) -> bool {
-        self.row_open || self.favorite_apps().is_empty()
-    }
-
-    pub fn row_progress(&self) -> f32 {
-        smooth(self.row_visibility)
-    }
+    // ---- Favorites --------------------------------------------------------------------
 
     fn name_height(&self) -> f32 {
         if self.preferences.show_app_names {
@@ -156,31 +91,12 @@ impl State {
         }
     }
 
-    pub fn strip(&self, row: HomeRow) -> Strip {
-        self.strip_for(row, self.home_apps(row).len())
+    pub fn strip(&self) -> Strip {
+        self.strip_for(self.favorite_apps().len())
     }
 
-    pub fn strip_for(&self, row: HomeRow, count: usize) -> Strip {
-        let bottom = 1080. - HOME_BOTTOM - self.name_height();
-        let row_size = self.preferences.row_size.pixels();
-        let row_y = bottom - row_size;
-        let (size, y, scroll) = match row {
-            HomeRow::More => (
-                row_size,
-                row_y + 36. * (1. - self.row_progress()),
-                self.row_scroll,
-            ),
-            HomeRow::Favorites => {
-                let size = self.preferences.favorite_size.pixels();
-                let closed = bottom - size;
-                let open = row_y - HOME_ROW_GAP - self.name_height() - size;
-                (
-                    size,
-                    closed + (open - closed) * self.row_progress(),
-                    self.home_scroll,
-                )
-            }
-        };
+    pub fn strip_for(&self, count: usize) -> Strip {
+        let size = self.preferences.favorite_size.pixels();
         let gap = (size * 0.2).round().max(28.);
         let pitch = size + gap;
         let width = (count as f32 * pitch - gap).max(0.);
@@ -192,17 +108,18 @@ impl State {
             left: if max_scroll > 0. {
                 HOME_STRIP_LEFT
             } else {
-                (1920. - width) / 2.
+                // On a whole pixel, so the icons stay sharp.
+                ((1920. - width) / 2.).round()
             },
-            y,
-            scroll: scroll.clamp(0., max_scroll),
+            y: 1080. - HOME_BOTTOM - self.name_height() - size,
+            scroll: self.home_scroll.clamp(0., max_scroll),
             max_scroll,
         }
     }
 
-    /// The part of the screen a row draws and takes pointer input in.
-    pub fn strip_viewport(&self, row: HomeRow) -> Rect {
-        let strip = self.strip_for(row, 0);
+    /// The part of the screen the favorites draw and take pointer input in.
+    pub fn strip_viewport(&self) -> Rect {
+        let strip = self.strip_for(0);
         Rect::new(
             HOME_STRIP_LEFT - 30.,
             strip.y - 40.,
@@ -211,114 +128,73 @@ impl State {
         )
     }
 
-    pub fn home_target(row: HomeRow, id: &str) -> Target {
-        match row {
-            HomeRow::Favorites => Target::App(id.to_owned()),
-            HomeRow::More => Target::RowApp(id.to_owned()),
-        }
-    }
-
-    pub(super) fn home_focus(&self) -> Option<(HomeRow, usize)> {
-        self.home_focus_of(&self.focus)
-    }
-
-    /// The row and place a menu was opened from, when that was one of Home's rows.
-    pub(super) fn home_focus_of(&self, target: &Target) -> Option<(HomeRow, usize)> {
+    /// The place of the focused favorite, or of the one a menu was opened from.
+    pub(super) fn favorite_index(&self, target: &Target) -> Option<usize> {
+        let Target::App(id) = target else {
+            return None;
+        };
         if self.page != Page::Home {
             return None;
         }
-        let (row, id) = match target {
-            Target::App(id) => (HomeRow::Favorites, id),
-            Target::RowApp(id) => (HomeRow::More, id),
-            _ => return None,
-        };
-        self.home_apps(row)
-            .iter()
-            .position(|app| &app.id == id)
-            .map(|index| (row, index))
+        self.favorite_apps().iter().position(|app| &app.id == id)
     }
 
-    /// The app of `row` nearest to a horizontal position, for moving between rows.
-    pub(super) fn nearest(&self, row: HomeRow, x: f32) -> Option<Target> {
-        let apps = self.home_apps(row);
-        let strip = self.strip_for(row, apps.len());
+    /// The favorite nearest to a horizontal position, for coming back from the app list.
+    fn nearest_favorite(&self, x: f32) -> Option<Target> {
+        let apps = self.favorite_apps();
+        let strip = self.strip_for(apps.len());
         apps.iter()
             .enumerate()
             .min_by(|a, b| {
                 let away = |index| (strip.rect(index).center().0 - x).abs();
                 away(a.0).total_cmp(&away(b.0))
             })
-            .map(|(_, app)| Self::home_target(row, &app.id))
+            .map(|(_, app)| Target::App(app.id.clone()))
     }
 
-    pub fn scroll_home(&mut self, row: HomeRow, delta: f32) {
-        let strip = self.strip(row);
+    pub fn scroll_home(&mut self, delta: f32) {
+        let strip = self.strip();
         let next = (strip.scroll + delta).clamp(0., strip.max_scroll);
-        let scroll = match row {
-            HomeRow::Favorites => &mut self.home_scroll,
-            HomeRow::More => &mut self.row_scroll,
-        };
-        if *scroll != next {
-            *scroll = next;
+        if self.home_scroll != next {
+            self.home_scroll = next;
             self.dirty = true;
         }
     }
 
     /// Scrolls just enough to show the focused icon completely.
     pub(super) fn reveal_home_focus(&mut self) {
-        let Some((row, index)) = self.home_focus() else {
+        let Some(index) = self.favorite_index(&self.focus) else {
             return;
         };
-        let rect = self.strip(row).rect(index);
+        let rect = self.strip().rect(index);
         if rect.x < HOME_STRIP_LEFT {
-            self.scroll_home(row, rect.x - HOME_STRIP_LEFT);
+            self.scroll_home(rect.x - HOME_STRIP_LEFT);
         } else if rect.x + rect.w > HOME_STRIP_RIGHT {
-            self.scroll_home(row, rect.x + rect.w - HOME_STRIP_RIGHT);
+            self.scroll_home(rect.x + rect.w - HOME_STRIP_RIGHT);
         }
     }
 
-    pub(super) fn close_row(&mut self) {
-        self.row_open = false;
-        self.row_scroll = 0.;
-    }
-
-    /// Arrow keys on either Home row. Returns whether the key was used.
+    /// Arrow keys on the favorites. Returns whether the key was used.
     pub(super) fn navigate_home(&mut self, direction: Direction, controls: &[Control]) -> bool {
-        let Some((row, index)) = self.home_focus() else {
+        let Some(index) = self.favorite_index(&self.focus) else {
             return false;
         };
-        let apps = self.home_apps(row);
-        let x = self.strip_for(row, apps.len()).rect(index).center().0;
-        match (direction, row) {
-            (Direction::Left | Direction::Right, _) => {
-                let count = apps.len();
-                let next = if matches!(direction, Direction::Left) {
-                    (index + count - 1) % count
-                } else {
-                    (index + 1) % count
-                };
-                let target = Self::home_target(row, &apps[next].id);
-                self.focus(target, controls);
-            }
-            (Direction::Up, HomeRow::More) => {
-                if let Some(target) = self.nearest(HomeRow::Favorites, x) {
-                    self.close_row();
-                    self.focus(target, controls);
-                } else {
-                    self.focus(self.first_input_target(), controls);
-                }
-            }
-            (Direction::Up, HomeRow::Favorites) => {
+        let apps = self.favorite_apps();
+        let count = apps.len();
+        let next = match direction {
+            Direction::Left => (index + count - 1) % count,
+            Direction::Right => (index + 1) % count,
+            Direction::Up => {
                 self.focus(self.first_input_target(), controls);
+                return true;
             }
-            (Direction::Down, HomeRow::Favorites) if !self.row_apps().is_empty() => {
-                self.row_open = true;
-                if let Some(target) = self.nearest(HomeRow::More, x) {
-                    self.focus(target, controls);
-                }
+            Direction::Down => {
+                self.open_apps();
+                return true;
             }
-            (Direction::Down, _) => self.open_apps(),
-        }
+        };
+        let target = Target::App(apps[next].id.clone());
+        self.focus(target, controls);
         true
     }
 
@@ -330,24 +206,19 @@ impl State {
         self.focus = self.first_content();
     }
 
-    /// Back from the app list to where Down opened it.
+    /// Back from the app list to the favorites, close to the same column.
     pub(super) fn leave_apps(&mut self, x: f32) {
         self.open(0);
-        if let Some(target) = self.nearest(HomeRow::More, x) {
-            self.row_open = true;
+        if let Some(target) = self.nearest_favorite(x) {
             self.focus = target;
+            self.reveal_home_focus();
         }
     }
 
-    /// Swaps the app being moved with its visible neighbour in its own row.
+    /// Swaps the favorite being moved with its visible neighbour.
     pub(super) fn move_app(&mut self, id: &str, direction: Direction) -> bool {
-        let row = if self.favorite_apps().iter().any(|app| app.id == id) {
-            HomeRow::Favorites
-        } else {
-            HomeRow::More
-        };
         let visible: Vec<_> = self
-            .home_apps(row)
+            .favorite_apps()
             .iter()
             .map(|app| app.id.clone())
             .collect();
@@ -363,22 +234,12 @@ impl State {
             return false;
         }
         // Uninstalled or hidden apps keep their saved places between the visible ones.
-        let mut ids = match row {
-            HomeRow::Favorites => self.preferences.favorites(&self.inventory.apps),
-            HomeRow::More => self
-                .preferences
-                .home_row
-                .clone()
-                .unwrap_or_else(|| visible.clone()),
-        };
+        let mut ids = self.preferences.favorites(&self.inventory.apps);
         let slot = |wanted: &str| ids.iter().position(|known| known == wanted);
         if let (Some(a), Some(b)) = (slot(id), slot(&visible[next])) {
             ids.swap(a, b);
         }
-        match row {
-            HomeRow::Favorites => self.preferences.favorites = Some(ids),
-            HomeRow::More => self.preferences.home_row = Some(ids),
-        }
+        self.preferences.favorites = Some(ids);
         self.reveal_home_focus();
         self.dirty = true;
         true
@@ -420,8 +281,6 @@ impl State {
         }
         let (hidden, dimmed) = self.quiet_goals(self.quiet.last_input.elapsed());
         if hidden > 0. && self.quiet.hidden == 0. {
-            // Come back to just the favorites, like opening Home.
-            self.close_row();
             self.hover = None;
             self.pressed = None;
             self.pointer = false;

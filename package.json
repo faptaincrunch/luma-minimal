@@ -1,6 +1,6 @@
 {
   "name": "luma-minimal",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "private": true,
   "description": "A fast, minimal native home screen for LG TVs, based on Luma.",
   "license": "MIT",

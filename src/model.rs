@@ -191,7 +191,7 @@ impl IconSize {
         match self {
             Self::Small => 112.,
             Self::Medium => 148.,
-            Self::Large => 208.,
+            Self::Large => 176.,
         }
     }
 
@@ -212,10 +212,7 @@ pub struct Preferences {
     pub keyboard_keycode_text: bool,
     pub app_launch_counts: BTreeMap<String, u64>,
     pub favorites: Option<Vec<String>>,
-    /// Home's second row; `None` offers the first other apps until the owner changes it.
-    pub home_row: Option<Vec<String>>,
     pub favorite_size: IconSize,
-    pub row_size: IconSize,
     pub show_app_names: bool,
     /// Seconds without input until Home hides everything but the clock; zero is off.
     pub quiet_after: u16,
@@ -272,9 +269,7 @@ impl Default for Preferences {
             keyboard_keycode_text: false,
             app_launch_counts: BTreeMap::new(),
             favorites: None,
-            home_row: None,
             favorite_size: IconSize::Large,
-            row_size: IconSize::Medium,
             show_app_names: true,
             quiet_after: 30,
             dim_after: 60,
@@ -429,9 +424,6 @@ impl Preferences {
             clean(ids);
         }
         clean(&mut self.hidden);
-        if let Some(ids) = &mut self.home_row {
-            clean(ids);
-        }
         // Hand-edited values stay within what the pickers offer.
         self.quiet_after = self.quiet_after.min(3600);
         self.dim_after = self.dim_after.min(7200);

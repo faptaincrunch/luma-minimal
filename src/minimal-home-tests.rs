@@ -1,4 +1,4 @@
-//! Two rows of icons on Home, Quiet mode, and square artwork.
+//! The favorites on Home, the app list below them, and Quiet mode.
 use super::*;
 use crate::renderer::Draw;
 use std::time::Duration;
@@ -7,7 +7,7 @@ fn ids(apps: Vec<&App>) -> Vec<String> {
     apps.iter().map(|app| app.id.clone()).collect()
 }
 
-/// Home with the first four apps as favorites and three more in the second row.
+/// Home with the first four apps as favorites.
 fn home() -> State {
     let mut state = ready();
     let all: Vec<_> = state
@@ -17,7 +17,6 @@ fn home() -> State {
         .map(|app| app.id.clone())
         .collect();
     state.preferences.favorites = Some(all[..4].to_vec());
-    state.preferences.home_row = Some(all[4..7].to_vec());
     state.preferences.reduced_motion = true;
     state.focus = Target::App(all[0].clone());
     state
@@ -30,57 +29,45 @@ fn settle(state: &mut State) {
 }
 
 #[test]
-fn down_reveals_the_second_row_then_the_app_list_and_up_hides_it() {
+fn down_opens_the_app_list_and_up_returns_to_the_favorites() {
     let mut state = home();
-    let row = ids(state.row_apps());
-    assert_eq!(row.len(), 3);
-    let shows_row = |state: &State| {
-        scene(state)
-            .controls
-            .iter()
-            .any(|control| matches!(control.target, Target::RowApp(_)))
-    };
-    settle(&mut state);
-    assert!(!shows_row(&state));
-    state.navigate(Direction::Down);
-    settle(&mut state);
-    assert!(matches!(&state.focus, Target::RowApp(id) if row.contains(id)));
-    assert!(shows_row(&state));
-    state.navigate(Direction::Up);
-    settle(&mut state);
-    assert!(matches!(state.focus, Target::App(_)));
-    assert!(!shows_row(&state));
-    state.navigate(Direction::Down);
+    state.navigate(Direction::Right);
+    let left = state.focus.clone();
     state.navigate(Direction::Down);
     assert_eq!(state.page, Page::Apps);
+    assert!(matches!(state.focus, Target::App(_)));
+    settle(&mut state);
+    state.navigate(Direction::Up);
+    assert_eq!(state.page, Page::Home);
+    assert!(matches!(&state.focus, Target::App(id) if ids(state.favorite_apps()).contains(id)));
+    state.focus = left;
+    state.navigate(Direction::Down);
     state.back();
     assert_eq!(state.page, Page::Home);
 }
 
 #[test]
-fn both_rows_wrap_and_stay_on_the_screen_in_every_size() {
+fn favorites_wrap_and_stay_sharp_and_on_the_screen_in_every_size() {
     use crate::model::IconSize;
-    for size in [IconSize::Small, IconSize::Medium, IconSize::Large] {
+    for size in IconSize::ALL {
         for names in [true, false] {
             let mut state = home();
             state.preferences.favorite_size = size;
-            state.preferences.row_size = size;
             state.preferences.show_app_names = names;
-            state.navigate(Direction::Down);
-            settle(&mut state);
             let rects: Vec<_> = scene(&state)
                 .controls
                 .iter()
-                .filter(|c| matches!(c.target, Target::App(_) | Target::RowApp(_)))
+                .filter(|c| matches!(c.target, Target::App(_)))
                 .map(|c| c.rect)
                 .collect();
-            assert_eq!(rects.len(), 7);
+            assert_eq!(rects.len(), 4);
             for rect in rects {
                 assert!(rect.x >= 0. && rect.x + rect.w <= 1920.);
-                assert!(rect.y > 300. && rect.y + rect.h < 1040., "{rect:?}");
+                assert!(rect.y > 700. && rect.y + rect.h < 1040., "{rect:?}");
+                assert_eq!((rect.x.fract(), rect.y.fract()), (0., 0.));
             }
             let first = state.focus.clone();
-            for _ in 0..3 {
+            for _ in 0..4 {
                 state.navigate(Direction::Right);
             }
             assert_eq!(state.focus, first);
@@ -89,28 +76,21 @@ fn both_rows_wrap_and_stay_on_the_screen_in_every_size() {
 }
 
 #[test]
-fn an_app_moves_between_the_rows_and_is_never_in_both() {
+fn an_app_is_added_to_the_favorites_and_removed_again() {
     let mut state = home();
-    let row = ids(state.row_apps());
-    state.navigate(Direction::Down);
-    state.focus = Target::RowApp(row[0].clone());
-    state.options();
-    state.focus = Target::Option(0);
-    assert!(state.activate().contains(&Effect::Save));
-    assert!(ids(state.favorite_apps()).contains(&row[0]));
-    assert!(!ids(state.row_apps()).contains(&row[0]));
-    state.overlay = None;
-    state.focus = Target::App(row[0].clone());
-    state.options();
-    state.focus = Target::Option(3);
-    assert!(state.activate().contains(&Effect::Save));
-    assert!(!ids(state.favorite_apps()).contains(&row[0]));
-    assert!(ids(state.row_apps()).contains(&row[0]));
-    // The choice survives a restart.
-    let saved = serde_json::to_string(&state.preferences).unwrap();
-    let mut restored = State::new(serde_json::from_str(&saved).unwrap());
-    restored.set_inventory(demo_inventory(), None);
-    assert_eq!(ids(restored.row_apps()), ids(state.row_apps()));
+    state.open(1);
+    let id = ids(state.drawer_apps())
+        .into_iter()
+        .find(|id| !ids(state.favorite_apps()).contains(id))
+        .unwrap();
+    for expected in [true, false] {
+        state.focus = Target::App(id.clone());
+        state.options();
+        assert!(!state.has_control(&Target::Option(3)), "no second row");
+        state.focus = Target::Option(0);
+        assert!(state.activate().contains(&Effect::Save));
+        assert_eq!(ids(state.favorite_apps()).contains(&id), expected);
+    }
 }
 
 #[test]
