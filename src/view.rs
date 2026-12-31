@@ -1572,7 +1572,7 @@ fn home_favorites(out: &mut Scene, state: &State, assets: &Assets) {
     batch_cards(&mut out.draw, &cards);
     out.draw.push(Draw::Clip(None));
     // A small mark shows that Down opens the app list.
-    if !state.drawer_apps().is_empty() {
+    if state.has_drawer_apps() {
         out.icon(
             assets,
             "chevron-down",

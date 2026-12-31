@@ -66,3 +66,43 @@ fn launch_counts_work_in_both_modes_and_saturate_without_counting_non_apps() {
         assert!(!state.preferences.app_launch_counts.contains_key(id));
     }
 }
+
+#[test]
+fn the_drawer_keeps_its_order_until_something_it_sorts_by_changes() {
+    let mut state = fixture();
+    state.open(1);
+    let sorted = |state: &State| -> Vec<String> {
+        let mut apps: Vec<_> = state
+            .inventory
+            .apps
+            .iter()
+            .filter(|app| !state.preferences.hidden.contains(&app.id))
+            .collect();
+        apps.sort_by_cached_key(|app| state.preferences.app_sort_key(app));
+        apps.into_iter().map(|app| app.id.clone()).collect()
+    };
+    let check = |state: &State| {
+        assert_eq!(ids(state.drawer_apps()), sorted(state));
+        assert_eq!(ids(state.drawer_apps()), sorted(state));
+        assert_eq!(state.has_drawer_apps(), !state.drawer_apps().is_empty());
+    };
+    check(&state);
+    state.preferences.app_sorting = AppSorting::Usage;
+    check(&state);
+    state.record_app_launch("d");
+    state.preferences.app_launch_counts.insert("d".into(), 500);
+    check(&state);
+    assert_eq!(state.drawer_apps()[0].id, "d");
+    state.preferences.hidden.push("d".into());
+    check(&state);
+    state.inventory.apps[0].title = "Aardvark".into();
+    state.preferences.app_sorting = AppSorting::Alphabetical;
+    check(&state);
+    assert_eq!(state.drawer_apps()[0].id, "z");
+    state.inventory.apps.swap(1, 4);
+    check(&state);
+    state.inventory.apps.remove(2);
+    check(&state);
+    state.inventory.apps.clear();
+    check(&state);
+}

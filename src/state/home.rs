@@ -199,7 +199,7 @@ impl State {
     }
 
     pub(super) fn open_apps(&mut self) {
-        if self.drawer_apps().is_empty() {
+        if !self.has_drawer_apps() {
             return;
         }
         self.open(1);

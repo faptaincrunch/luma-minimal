@@ -1525,12 +1525,8 @@ fn run() -> Result<(), String> {
         let page_visible = visible;
         weather_tick(&mut state, &weather_service, page_visible);
         sync_press(&mut press, &mut state);
-        // Rebuild hit regions before input whenever inventory/layout changed.
         if let Some(connected) = keyboard_devices.latest() {
             state.hardware_keyboard_connected = connected;
-        }
-        if state.dirty {
-            scene = compose(&mut state, &assets, now);
         }
         text_input_session.sync(
             &video,
@@ -1556,6 +1552,11 @@ fn run() -> Result<(), String> {
             } else {
                 gamepads.reset();
             }
+        }
+        // Input needs current hit regions. Without any, only the frame below uses the scene,
+        // so an animation builds it once per frame rather than twice.
+        if state.dirty && (!input_events.is_empty() || !options.script.is_empty()) {
+            scene = compose(&mut state, &assets, now);
         }
         loop {
             // Process pending window/lifecycle events before deciding which surface to use.
@@ -2128,7 +2129,7 @@ fn run() -> Result<(), String> {
                 .set_active(running && wallpaper_upload_active(&state, webos, focused, visible));
             sync_press(&mut press, &mut state);
             // SDL may deliver several navigation events in a single poll.
-            if state.dirty {
+            if state.dirty && (!input_events.is_empty() || !options.script.is_empty()) {
                 scene = compose(&mut state, &assets, now);
             }
         }

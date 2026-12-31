@@ -288,10 +288,18 @@ pub const KEYS: [&str; 40] = [
     "Delete", "Clear", "Done",
 ];
 
+/// The app list's order from the last time it was sorted, with what it was sorted by.
+#[derive(Default)]
+struct AppOrder {
+    by: Vec<(u64, String, String)>,
+    order: Vec<usize>,
+}
+
 pub struct State {
     pub page: Page,
     pub focus: Target,
     pub inventory: Inventory,
+    app_order: std::cell::RefCell<AppOrder>,
     pub preferences: Preferences,
     pub section: usize,
     pub subpage: Option<Subpage>,
@@ -352,6 +360,7 @@ impl State {
             page: Page::Home,
             focus: Target::Nav(0),
             inventory: Inventory::default(),
+            app_order: Default::default(),
             preferences,
             section: 0,
             subpage: None,
@@ -578,7 +587,10 @@ impl State {
         if self.page == Page::Home {
             return self.favorite_apps();
         }
-        self.app_list(self.page == Page::Apps)
+        if self.page == Page::Apps {
+            return self.drawer_apps();
+        }
+        self.managed_apps()
     }
 
     pub fn apps_viewport(&self) -> Rect {
@@ -597,7 +609,38 @@ impl State {
     }
 
     pub fn drawer_apps(&self) -> Vec<&App> {
-        self.app_list(true)
+        let apps = &self.inventory.apps;
+        let launches = |app: &App| self.preferences.app_sort_launches(app);
+        let mut cache = self.app_order.borrow_mut();
+        // Drawing asks for this on every frame. Comparing is much cheaper than sorting.
+        let current = cache.by.len() == apps.len()
+            && cache.by.iter().zip(apps).all(|((count, title, id), app)| {
+                *count == launches(app) && *title == app.title && *id == app.id
+            });
+        if !current {
+            cache.by = apps
+                .iter()
+                .map(|app| (launches(app), app.title.clone(), app.id.clone()))
+                .collect();
+            cache.order = (0..apps.len()).collect();
+            cache
+                .order
+                .sort_by_cached_key(|&index| self.preferences.app_sort_key(&apps[index]));
+        }
+        cache
+            .order
+            .iter()
+            .map(|&index| &apps[index])
+            .filter(|app| self.lists_app(app))
+            .collect()
+    }
+
+    pub fn has_drawer_apps(&self) -> bool {
+        self.inventory.apps.iter().any(|app| self.lists_app(app))
+    }
+
+    fn lists_app(&self, app: &App) -> bool {
+        self.managing_apps() || !self.preferences.hidden.contains(&app.id)
     }
 
     /// Count successful app launches only, never inputs, system actions or preview cards.
@@ -617,18 +660,19 @@ impl State {
         vec![Effect::Save]
     }
 
-    fn app_list(&self, drawer: bool) -> Vec<&App> {
+    /// Every app for Settings, favorites first.
+    fn managed_apps(&self) -> Vec<&App> {
         let ids = self.preferences.favorites(&self.inventory.apps);
         let mut apps: Vec<_> = self
             .inventory
             .apps
             .iter()
-            .filter(|app| self.managing_apps() || !self.preferences.hidden.contains(&app.id))
+            .filter(|app| self.lists_app(app))
             .collect();
         apps.sort_by_cached_key(|app| {
             let rank = ids
                 .iter()
-                .position(|id| !drawer && id == &app.id)
+                .position(|id| id == &app.id)
                 .unwrap_or(usize::MAX);
             (rank, self.preferences.app_sort_key(app))
         });
@@ -782,7 +826,7 @@ impl State {
             let pitch = self.strip().pitch;
             self.scroll_home(x * pitch);
         } else if self.page == Page::Home {
-            if y < 0. && !self.drawer_apps().is_empty() {
+            if y < 0. && self.has_drawer_apps() {
                 self.open(1);
                 self.focus = self.first_content();
                 self.pointer = true;

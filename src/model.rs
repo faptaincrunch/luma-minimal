@@ -310,12 +310,20 @@ impl Preferences {
             .unwrap_or(self.language != crate::i18n::Language::En)
     }
 
-    pub fn app_sort_key<'a>(&self, app: &'a App) -> (std::cmp::Reverse<u64>, String, &'a str) {
-        let count = match self.app_sorting {
+    /// Launches that count for sorting: none in alphabetical order.
+    pub fn app_sort_launches(&self, app: &App) -> u64 {
+        match self.app_sorting {
             AppSorting::Alphabetical => 0,
             AppSorting::Usage => self.app_launch_counts.get(&app.id).copied().unwrap_or(0),
-        };
-        (std::cmp::Reverse(count), app.title.to_lowercase(), &app.id)
+        }
+    }
+
+    pub fn app_sort_key<'a>(&self, app: &'a App) -> (std::cmp::Reverse<u64>, String, &'a str) {
+        (
+            std::cmp::Reverse(self.app_sort_launches(app)),
+            app.title.to_lowercase(),
+            &app.id,
+        )
     }
 
     pub fn favorites(&self, apps: &[App]) -> Vec<String> {

@@ -1,15 +1,15 @@
 {
   "id": "com.faptaincrunch.luma",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "type": "native",
   "title": "Luma Minimal",
   "appDescription": "A fast, minimal native home screen for LG TVs, based on Luma.",
   "iconUri": "https://raw.githubusercontent.com/faptaincrunch/luma-minimal/main/homebrew/icon.png",
   "sourceUrl": "https://github.com/faptaincrunch/luma-minimal",
   "rootRequired": true,
-  "ipkUrl": "com.faptaincrunch.luma_1.0.2_arm.ipk",
+  "ipkUrl": "com.faptaincrunch.luma_1.0.3_arm.ipk",
   "ipkHash": {
-    "sha256": "1e241c6733f7ecd638ea91db332cee7d48d47cfc878eec7c83eda2e7ed1cbbe1"
+    "sha256": "d8896cedfde53c922f856df70ab772d505760e5f5e6b425db016d7638da173cb"
   },
-  "ipkSize": 8168340
+  "ipkSize": 8174160
 }
