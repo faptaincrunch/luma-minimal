@@ -330,7 +330,7 @@ impl Scene {
     }
     /// The selected square icon: thicker than the edge of its neighbours, and in colour.
     fn color_ring(&mut self, rect: Rect, radius: f32, turn: f32) {
-        for (reach, width, alpha) in [(11., 5., 0.3), (6., 6., 1.)] {
+        for (reach, width, alpha) in [(8., 2., 0.3), (6., 6., 1.)] {
             self.draw.push(Draw::Ring(
                 rect.inset(-reach),
                 radius + reach,
